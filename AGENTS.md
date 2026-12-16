@@ -32,7 +32,7 @@ olakai-skills/
 │   ├── olakai-reports/
 │   │   └── SKILL.md              # Generate CLI-based analytics reports (~500 lines)
 │   ├── olakai-monitor-local-coding-agent/
-│   │   └── SKILL.md              # Setup + routing for Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI monitoring (~500 lines)
+│   │   └── SKILL.md              # Setup + routing for Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI, OpenCode monitoring (~500 lines)
 │   ├── olakai-monitor-doctor/
 │   │   └── SKILL.md              # Self-heal monitoring: list / doctor / repair (~220 lines)
 │   ├── olakai-monitor-claude-code/
@@ -107,7 +107,7 @@ olakai-skills/
 | `olakai-troubleshoot` | ~610 | Diagnose and fix issues with events, KPIs, custom data, or SDK integration |
 | `olakai-reports` | ~500 | Generate usage summaries, KPI trends, ROI reports from the terminal |
 | `olakai-planning` | ~350 | Create detailed implementation plans that can be executed independently |
-| `olakai-monitor-local-coding-agent` | ~500 | Setup + routing for local coding agent monitoring — Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI (`olakai monitor init --tool <tool>`), two-lens model, scope honesty |
+| `olakai-monitor-local-coding-agent` | ~500 | Setup + routing for local coding agent monitoring — Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI, OpenCode (`olakai monitor init --tool <tool>`), two-lens model, scope honesty |
 | `olakai-monitor-doctor` | ~220 | Self-heal monitoring — `olakai monitor list` / `doctor [--fix]` / `repair`, drift diagnosis, agent lifecycle |
 | `olakai-monitor-claude-code` | ~10 | Redirect stub — points to `olakai-monitor-local-coding-agent` (kept so existing references resolve) |
 | `olakai-status` | ~280 | In-terminal Coding IQ status digest — monitoring health, personal spend, budget, and Builder Profile (`olakai status` + `olakai profile`; invoked as `/olakai`) |
@@ -340,7 +340,7 @@ Before answering Olakai-related questions, evaluate whether to load a skill:
 | **Not set up yet** | `olakai-get-started` | get started, setup, install, signup, account, new to olakai |
 | Build new AI agent | `olakai-new-project` | create, new, build, start, design agent |
 | Add monitoring to existing code | `olakai-integrate` | add, integrate, existing, wrap, instrument |
-| Monitor a local coding agent (Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI) | `olakai-monitor-local-coding-agent` | monitor claude code, monitor codex, monitor cursor, monitor gemini cli, monitor antigravity, agy, codex cli, cursor hooks, gemini-cli hooks, olakai monitor init, local coding agent, hooks, monitor workspace, track sessions, where am i monitoring, bulk provision, fleet rollout, intune, jamf, mdm, provision my team, admin monitor, install-hooks, home key file |
+| Monitor a local coding agent (Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity CLI, OpenCode) | `olakai-monitor-local-coding-agent` | monitor claude code, monitor codex, monitor cursor, monitor gemini cli, monitor antigravity, agy, monitor opencode, codex cli, cursor hooks, gemini-cli hooks, olakai monitor init, local coding agent, hooks, monitor workspace, track sessions, where am i monitoring, bulk provision, fleet rollout, intune, jamf, mdm, provision my team, admin monitor, install-hooks, home key file |
 | Diagnose / repair a coding tool's own monitoring | `olakai-monitor-doctor` | monitor doctor, monitor repair, monitor list, no events claude code/codex/cursor/gemini-cli/antigravity, fix monitoring, repair monitoring, agent 404, agent missing, agents mine, hooks stopped firing, drift, registry, re-link monitoring key, self-heal monitoring, is my monitoring working |
 | Read AI risk / compliance / exposure data over MCP ⁑ | `olakai-governance` | governance, exposed, exposure, analyze my governance risks, are we exposed, risky prompts, dangerousity, compliance rate, governance compliance, flagged, flagged interactions, violation, policy risk, built-in risk, PII, PHI, secrets, credentials, API key leak, data leak, sensitive prompts, moderation status, false positive, triage, audit, auditor, infosec questionnaire, EU AI Act, NIST AI RMF, ISO 42001, shadow AI, unsanctioned AI, enforcement, policy reminder, department risk |
 | Read AI cost / spend / ROI data over MCP ⁑ | `olakai-finops` | finops, AI spend, AI cost, burn rate, run rate, forecast, budget variance, chargeback, showback, allocation, unattributed spend, unit economics, spend spike, model swap, seat licensing, ROI, execution cost |
@@ -528,7 +528,7 @@ olakai agents list [--json]
 olakai agents create --name "Name" [--description "Desc"] [--with-api-key] [--json]
 olakai agents get AGENT_ID [--json]
 olakai agents update AGENT_ID [--name "Name"] [--workflow WORKFLOW_ID]
-olakai agents mine [--source claude-code|codex|cursor|gemini-cli|antigravity] [--json]   # account-wide: your coding agents (>= 0.7.0)
+olakai agents mine [--source claude-code|codex|cursor|gemini-cli|antigravity|opencode] [--json]   # account-wide: your coding agents (>= 0.7.0)
 olakai agents archive AGENT_ID [--unarchive]                      # archive/unarchive (>= 0.7.0, needs current backend)
 olakai agents rename AGENT_ID "New Name"                          # rename (>= 0.7.0, needs current backend)
 olakai agents delete AGENT_ID                                     # permanent delete
@@ -561,7 +561,7 @@ olakai profile --setup [--json]                          # Measured coding setup
 olakai profile --recommendations [--json]                # Growth edge + setup levers RANKED against that setup (>= 0.14.0, /olakai-tune-my-setup skill)
 
 # Local Coding Agent Monitoring (hooks-based)
-olakai monitor init --tool claude-code|codex|cursor|gemini-cli|antigravity      # Install hooks for the chosen tool
+olakai monitor init --tool claude-code|codex|cursor|gemini-cli|antigravity|opencode      # Install hooks for the chosen tool
 olakai admin monitor bulk-provision --emails <file> --out <dir> [--tool claude-code,codex,cursor] [--rotate-existing-keys] [--name-prefix <p>] [--json] [--yes]
                                                          # ADMIN, standalone CLI >= 1.0.0-beta.4: zero-touch fleet rollout.
                                                          #   Per (roster email, tool): resolve-or-create EMPLOYEE user,
@@ -602,9 +602,9 @@ olakai monitor install-hooks [--tool claude-code,codex,cursor]
 # at user level). doctor --fix is safe there on 1.0.0-beta.4+; npm 0.x moves them to the inert file.
 # Behind a TLS-inspecting proxy add the instance host to NO_PROXY; tools see a machine env var only after a
 # restart or new sign-in.
-olakai monitor status --tool claude-code|codex|cursor|gemini-cli|antigravity    # Verify hook + config installation
-olakai monitor disable --tool claude-code|codex|cursor|gemini-cli|antigravity   # Remove hooks and local config
-olakai monitor hook <event> --tool claude-code|codex|cursor|gemini-cli|antigravity  # Internal hook invoker (called by the registered hook command)
+olakai monitor status --tool claude-code|codex|cursor|gemini-cli|antigravity|opencode    # Verify hook + config installation
+olakai monitor disable --tool claude-code|codex|cursor|gemini-cli|antigravity|opencode   # Remove hooks and local config
+olakai monitor hook <event> --tool claude-code|codex|cursor|gemini-cli|antigravity|opencode  # Internal hook invoker (called by the registered hook command)
 # --- Visibility + self-healing (require olakai-cli >= 0.7.0) ---
 olakai monitor list [--json]                             # MACHINE lens: every monitored workspace on this box,
                                                          #   grouped by tool, with scope + agent + drift flag.
@@ -645,10 +645,11 @@ olakai monitor repair --tool <t>                         # Forceful re-init pres
 # `doctor --fix` re-adds the hooks to .claude/settings.json and reports SUCCESS, so a green result there does not
 # mean the hooks survive a `git pull`. Never treat `npm i -g olakai-cli@latest` as proof of the version.
 # Codex, Cursor, Gemini CLI, and Antigravity install hooks GLOBALLY (~/.codex/config.toml, ~/.cursor/hooks.json,
-# ~/.gemini/settings.json, ~/.gemini/config/hooks.json). Per-workspace agent linkage for all five lives in
+# ~/.gemini/settings.json, ~/.gemini/config/hooks.json); OpenCode gets a global plugin
+# (~/.config/opencode/plugins/olakai-monitor.js). Per-workspace agent linkage for all six lives in
 # .olakai/monitor-<tool>.json. Note Antigravity (~/.gemini/config/hooks.json) is a different file from
 # Gemini CLI (~/.gemini/settings.json), so the two coexist cleanly.
-# Because Codex/Cursor/Gemini CLI/Antigravity hooks are global, their hook fires in workspaces with no .olakai config
+# Because Codex/Cursor/Gemini CLI/Antigravity hooks and the OpenCode plugin are global, their hook fires in workspaces with no .olakai config
 # and silent-exits (activity NOT attributed to any agent) — that is why "where am I monitoring" is a
 # machine-local fact tracked in ~/.olakai/registry.json.
 ```
