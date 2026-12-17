@@ -57,7 +57,7 @@ against three real events (one blocked, one high-risk, 15 minutes saved):
 | `.riskScore` (0-10) | `.analytics.riskassessment_dangerousity` (**0-1**) | `high_risk: 0` instead of 1 |
 | `.timeSavedMinutes` | `.analytics.timesaved_minutes` | `0` instead of 15 |
 | `.task` | `.analytics.task` | no grouping |
-| `.sensitivityLabel` | `.sensitivity` (**array** of PII/PHI/CODE/SECRET) | `null` label |
+| `.sensitivityLabel` | `.sensitivity` (**array** of PII/PHI/SECRET) | `null` label |
 | `.kpis[]` | `.coreKpis[]` (`.kpis` is an **object** keyed by definition id) | `[]` for ROI |
 
 **Risk is 0-1, never out of 10.** Bands: `> 0.8` High, `0.2`-`0.8` Medium,

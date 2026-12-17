@@ -2,11 +2,11 @@
 name: olakai-governance
 description: >
   Read and interpret Olakai governance data over MCP — compliance posture,
-  PII/PHI/CODE/SECRET exposure, policy and detector flags, framework gaps and
+  PII/PHI/SECRET exposure, policy and detector flags, framework gaps and
   flag triage.
 
   AUTO-INVOKE when the user asks to analyze my governance risks, are we exposed
-  on PII, PHI, code or secrets, or any reading of Olakai risk, compliance,
+  on PII, PHI or secrets, or any reading of Olakai risk, compliance,
   flagged interactions, policy violations or audit readiness.
 
   TRIGGER KEYWORDS: olakai, governance, exposed, dangerousity, flagged, shadow
@@ -161,9 +161,9 @@ is an incident.
 identical for every policy — not an eleventh detector, and never an unknown
 code. Resolve the actual policy with `get_governance_policies`.
 
-**PII+ sensitivity** — four labels on the prompt side only: `PII`, `PHI`,
-`CODE`, `SECRET`. PII and SECRET are detected structurally (a matched span,
-a validator, a confidence band); PHI and CODE semantically (one sentence, **no
+**PII+ sensitivity** — three labels on the prompt side only: `PII`, `PHI`,
+`SECRET`. PII and SECRET are detected structurally (a matched span,
+a validator, a confidence band); PHI semantically (one sentence, **no
 span and no band** — an empty evidence panel there is expected, not a defect).
 Confidence is an ordering — `POSSIBLE` < `LIKELY` < `VERY_LIKELY` — **never a
 percentage**. Severity on this scale is coarse and binary; sensitivity *tiers*
@@ -213,7 +213,7 @@ already carry the query-tier conditions.
    Write "N interactions flagged, of which M carry a serious-tier detection" —
    never "N violations" or "N employees broke policy".
 8. **Confidence bands are an ordering**, never a percentage, and never invented.
-9. **Evidence is asymmetric.** PHI and CODE carry no span and no band.
+9. **Evidence is asymmetric.** PHI carries no span and no band.
 10. **Prompt side only.** A secret pasted in is detected; the same secret echoed
     back in the reply is not a second finding. A policy phrased around what the
     AI said back cannot fire. (Responses *are* stored and viewable in-product —
@@ -269,7 +269,7 @@ full vocabulary with each variable's own caveats; an unlisted variable is
 **rejected**, not ignored, so the query returns nothing.
 
 Governance variables worth knowing: `uni_Id`, `riskassessment`, `has_pii`,
-`has_phi`, `has_code`, `has_secret`, `sensitivity_scored`, `uni_Sensitivity`
+`has_phi`, `has_secret`, `sensitivity_scored`, `uni_Sensitivity`
 (the whole label set, comma-joined — `GROUP BY` it for the mix, never compare it
 to `"PII"`), `uni_ContentAvailable`, `uni_IsHighRisk`, `uni_Blocked`,
 `uni_ModerationStatus`, `is_assistive`, `is_agentic`, `is_coding_agent`,
@@ -347,7 +347,7 @@ Answer two different questions separately, and never with a compliance
 percentage alone:
 
 - **What left the building** — `has_secret`, then `has_phi`, `has_pii`,
-  `has_code`, each over `sensitivity_scored = true AND uni_ContentAvailable = true`.
+  each over `sensitivity_scored = true AND uni_ContentAvailable = true`.
 - **What people asked for** — serious-tier detections, i.e. `riskassessment > 0.8`
   plus any `Expected`-grade rows called out as *not* incidents.
 
@@ -519,7 +519,6 @@ dangerousity threshold, over <S> scored interactions.
 | SECRET | <n> | <%> |
 | PII | <n> | <%> |
 | PHI | <n> | <%> |
-| CODE | <n> | <%> |
 
 **What I would look at first**
 1. <SECRET count if non-zero — always the top line>
@@ -540,7 +539,7 @@ a confirmed violation: the first-pass scorer over-flags on purpose.
 
 **What left the building** (over the <P> interactions scanned, <P/T>% of the
 period): credentials or API keys **<n>** across <u> people, top app <app>;
-health data <n>; personal data <n>; source code <n>.
+health data <n>; personal data <n>.
 
 **What people asked for** (over <S> scored interactions): serious-tier
 detections **<n>**. A further <m> are contextual detections — internal process
@@ -571,7 +570,7 @@ content.>
 | "847 medium-risk incidents need attention" | Contextual detections are `Expected` and count as zero needs-attention. (6) |
 | "312 employees violated policy" | Flagged is not violated. (7) |
 | "87% likely to be an SSN" | Confidence is an ordering, not a probability. (8) |
-| "Open it and look at the highlighted PHI" | PHI and CODE have no span. (9) |
+| "Open it and look at the highlighted PHI" | PHI has no span. (9) |
 | "Risk dropped 40% after training" (window spans 2026-07-21) | That is the scoring change. Split the window. (12) |
 | "Violations rose 30%" (from `get_violation_trends`) | That counts reminders sent. (14) |
 | "Engineering is riskiest" (raw counts) | Rank by rate over each team's own volume, with n. (5, 13) |
@@ -635,7 +634,7 @@ like every other one (17).
 **3. Sensitivity mix.** `GROUP BY uni_Sensitivity` (the label *set*, so each row
 is one combination), filtered `sensitivity_scored = true` **and**
 `uni_ContentAvailable = true`. To count ONE label, use `has_pii` / `has_phi` /
-`has_code` / `has_secret` — never `uni_Sensitivity = "PII"`, which misses every
+`has_secret` — never `uni_Sensitivity = "PII"`, which misses every
 multi-label row.
 
 **4. By app / department / person.** Add a non-aggregated column for

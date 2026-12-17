@@ -87,7 +87,6 @@ SDK customData → CustomDataConfig (Schema) → Context Variable → KPI Formul
 | `Documents count` | number | Number of attached documents |
 | `PII detected` | boolean | Whether PII was detected |
 | `PHI detected` | boolean | Whether PHI was detected |
-| `CODE detected` | boolean | Whether code was detected |
 | `SECRET detected` | boolean | Whether secrets were detected |
 
 ## Step 1: Design the Agent Architecture
