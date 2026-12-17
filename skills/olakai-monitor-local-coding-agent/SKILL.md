@@ -46,7 +46,7 @@ Six tools are supported, all behind the same `olakai monitor` command, gated by 
 | Cursor | `cursor` | `1.7` (hooks beta; validated against `3.x`) |
 | Gemini CLI | `gemini-cli` | `0.26.0` |
 | Antigravity CLI | `antigravity` | recent agy w/ hooks (validated 1.0.4) |
-| OpenCode | `opencode` | 1.x and 2.x (validated 1.19.6 and 2.5.1). Not released yet: coming in an olakai CLI release after 1.2.0 |
+| OpenCode | `opencode` | 1.x and 2.x (validated 1.19.6 and 2.5.1). Needs olakai CLI 1.3.0 or later |
 
 > **CLI requirement:** the `monitor list`, `monitor doctor`, `monitor repair`, and `agents mine` / `agents archive|rename|delete` commands documented here require **olakai-cli ≥ 0.7.0**. Older CLIs only have `init` / `status` / `disable`. The admin `bulk-provision` command requires **≥ 0.13.0** (Claude Code only, per-repo bundles). The multi-tool fleet flow (`--tool claude-code,codex,cursor`, `monitor install-hooks`, home key file) needs the **standalone CLI 1.0.0-beta.4 or later** (beta); no npm stable release has it. Claude Code hooks move to `.claude/settings.local.json` at **≥ 0.14.0** (see [Claude Code hooks live in `.claude/settings.local.json`](#claude-code-hooks-live-in-claudesettingslocaljson-olakai-cli--0140)). To upgrade, first run `olakai --version`. If it prints 0.x, ask the user, then run `npm install -g olakai-cli@latest` after they say yes. If it prints 1.x (standalone or npm `@next`), do not run `npm install -g olakai-cli@latest`: it downgrades to 0.15.1. Run `olakai update` instead, after the user says yes. The standalone binary (beta, 1.0.0-beta.4) has every command and flag of the npm CLI, so it meets these minimums. It adds `monitor install-hooks` and `olakai update`, and its `admin monitor bulk-provision` writes home-folder key files instead of the npm per-repo bundle. A compatibility suite of 142 recorded cases from the TypeScript CLI runs in CI against the beta binary, and all pass. For install options without Node.js, see `/olakai-get-started`.
 >
@@ -170,7 +170,7 @@ Are you monitoring …
 ├── Cursor IDE/CLI?        → --tool cursor      (requires Cursor ≥ 1.7, hooks in beta)
 ├── Google Gemini CLI?     → --tool gemini-cli  (requires Gemini CLI ≥ 0.26.0)
 ├── Google Antigravity CLI? → --tool antigravity  (requires recent agy with hooks, validated 1.0.4)
-└── OpenCode?              → --tool opencode    (not released yet; coming in a CLI release after 1.2.0)
+└── OpenCode?              → --tool opencode    (OpenCode 1.x or 2.x; olakai CLI 1.3.0 or later)
 ```
 
 You can install monitoring for **multiple tools** in the same workspace — each tool stores its config in its own settings file and creates its own agent record.
@@ -191,7 +191,7 @@ olakai admin monitor bulk-provision \
 ```
 
 - `--emails` accepts `.txt` or `.csv`: one email per line (or first CSV column), `#` comments allowed, a header row is auto-skipped, emails are deduped case-insensitively, max 500 per run.
-- `--tool` takes a comma-separated list of `claude-code`, `codex` and `cursor`. The default is `claude-code`. Gemini CLI and Antigravity are not part of bulk provisioning. OpenCode support is not released yet. It is coming in an olakai CLI release after 1.2.0. Do not set it up on any machine yet.
+- `--tool` takes a comma-separated list of `claude-code`, `codex` and `cursor`. The default is `claude-code`. Gemini CLI and Antigravity are not part of bulk provisioning. For OpenCode, use `olakai monitor init --tool opencode` (olakai CLI 1.3.0 or later) on each machine: the fleet rollout for OpenCode is not documented yet.
 
 **What it does, per email and per tool:**
 
@@ -482,7 +482,7 @@ The `Stop` hook reads agy's transcript JSONL to reconstruct the turn. Each event
 
 OpenCode has no shell hooks. Olakai monitors it with an OpenCode **plugin** that the CLI writes for you. One plugin serves OpenCode 1.x and 2.x, and the terminal UI, desktop app and web UI, because they all run the same OpenCode server.
 
-> **Not released yet:** OpenCode support is not released yet. It is coming in an olakai CLI release after 1.2.0. No current release has `--tool opencode`, 1.2.0 included. Do not run the steps below yet. This section describes how it will work.
+> **CLI requirement:** `--tool opencode` needs olakai CLI 1.3.0 or later. The 0.x npm CLI and 1.x releases before 1.3.0 do not have it. Run `olakai --version` and read the number before you run `init`. If it is older, run `olakai update` (1.x) after the user says yes.
 
 ### Step 1: Initialize monitoring
 
@@ -755,7 +755,7 @@ olakai monitor init --tool codex                 # Codex CLI (>= 0.124.0, global
 olakai monitor init --tool cursor                # Cursor (>= 1.7, hooks beta, global hooks)
 olakai monitor init --tool gemini-cli            # Gemini CLI (>= 0.26.0, global hooks)
 olakai monitor init --tool antigravity           # Antigravity CLI (recent agy w/ hooks, validated 1.0.4, global hooks)
-olakai monitor init --tool opencode              # OpenCode: NOT RELEASED YET (coming after CLI 1.2.0)
+olakai monitor init --tool opencode              # OpenCode 1.x/2.x (olakai CLI 1.3.0 or later, global plugin)
 
 # Admin: zero-touch fleet rollout (ADMIN role, standalone CLI >= 1.0.0-beta.4)
 olakai admin monitor bulk-provision --emails <file> --out <dir> [--tool claude-code,codex,cursor] [--rotate-existing-keys] [--name-prefix <p>] [--json] [--yes]

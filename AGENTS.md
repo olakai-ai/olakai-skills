@@ -562,7 +562,7 @@ olakai profile --recommendations [--json]                # Growth edge + setup l
 
 # Local Coding Agent Monitoring (hooks-based)
 olakai monitor init --tool claude-code|codex|cursor|gemini-cli|antigravity|opencode      # Install hooks for the chosen tool
-                                                         # opencode: NOT RELEASED YET. OpenCode support is not released yet. It is coming in an olakai CLI release after 1.2.0.
+                                                         # opencode: OpenCode 1.x/2.x, needs olakai CLI 1.3.0 or later.
 olakai admin monitor bulk-provision --emails <file> --out <dir> [--tool claude-code,codex,cursor] [--rotate-existing-keys] [--name-prefix <p>] [--json] [--yes]
                                                          # ADMIN, standalone CLI >= 1.0.0-beta.4: zero-touch fleet rollout.
                                                          #   Per (roster email, tool): resolve-or-create EMPLOYEE user,
