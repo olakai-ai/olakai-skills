@@ -19,7 +19,7 @@ description: >
 license: MIT
 metadata:
   author: olakai
-  version: "1.19.0"
+  version: "1.20.0"
 ---
 
 # Olakai Analytics Reports
@@ -64,6 +64,23 @@ against three real events (one blocked, one high-risk, 15 minutes saved):
 `< 0.2` Low, with `0.6` the compliance cut — the same thresholds
 `olakai-governance` uses. Never present a `/10` score.
 
+**No risk score means *not examined*, not *low risk*.** Never default a missing
+`riskassessment_dangerousity` to `0`. Two kinds of event have no score:
+
+- **Metadata-only events** (`contentAvailable: false`). The source, for example
+  Gemini in Google Workspace, never provides prompt or response text. Count
+  them in usage, and leave them out of every risk, sensitivity and blocked
+  share.
+- **Events not analyzed yet**, or whose analysis failed or was skipped.
+
+Filter with `.contentAvailable != false`. Do not write
+`.contentAvailable // true`: jq's `//` also replaces `false`, so it matches
+every event. An older server does not send the field, and `!= false` keeps
+those events. Always say how many events the risk figures cover.
+
+**`--limit` accepts 100 at most** on `olakai activity list`; a larger value is
+an error. Use `--offset` for the next page.
+
 Before generating reports, ensure:
 
 ```bash
@@ -90,7 +107,7 @@ olakai agents list --json | jq '.[] | {id, name}'
 
 | Command | Data Retrieved |
 |---------|---------------|
-| `olakai activity list --json` | Events: `modelType`, `tokens`, `isHighRisk`, `blocked`, `decorationStatus`, `sensitivity[]` |
+| `olakai activity list --json` | Events: `modelType`, `tokens`, `isHighRisk`, `blocked`, `decorationStatus`, `sensitivity[]`, `contentAvailable` |
 | `olakai activity list --include-analytics --json` | **+ an `analytics` object** — `task`, `subtask`, `timesaved_minutes`, `riskassessment_dangerousity`. Without the flag there is no `analytics` key at all |
 | `olakai activity kpis --agent-id AGENT_ID --json` | Raw metrics, metric slot KPIs, composites (ROI) + custom KPIs |
 | `olakai activity kpis --agent-id AGENT_ID --period daily --json` | Time-series breakdown |
@@ -292,19 +309,27 @@ Shows risk distribution, blocked events, and sensitivity patterns.
 
 ```bash
 # Get events with risk data
-olakai activity list --limit 200 --include-analytics --json > /tmp/events.json
+olakai activity list --limit 100 --include-analytics --json > /tmp/events.json
 
-# Extract risk metrics
-cat /tmp/events.json | jq '{
-  total_events: (.prompts | length),
-  high_risk: ([.prompts[] | select((.analytics.riskassessment_dangerousity // 0) > 0.8)] | length),
-  medium_risk: ([.prompts[] | select((.analytics.riskassessment_dangerousity // 0) >= 0.2 and (.analytics.riskassessment_dangerousity // 0) <= 0.8)] | length),
-  low_risk: ([.prompts[] | select((.analytics.riskassessment_dangerousity // 0) < 0.2)] | length),
-  blocked: ([.prompts[] | select(.blocked)] | length),
-  blocked_percentage: (([.prompts[] | select(.blocked)] | length) / (.prompts | length) * 100),
-  sensitivity_labels: ([.prompts[].sensitivity[]] | group_by(.) | map({label: .[0], count: length})),
-  avg_risk_score: ([.prompts[].analytics.riskassessment_dangerousity // 0] | add / length)
-}'
+# Extract risk metrics. $content = events with content; $scores = the risk
+# scores of the examined ones. Risk shares divide by scored_events; the blocked
+# share divides by events with content. metadata_only is null when the server
+# does not send contentAvailable: report it as "unknown", not as 0.
+cat /tmp/events.json | jq '
+  [.prompts[] | select(.contentAvailable != false)] as $content |
+  [$content[].analytics.riskassessment_dangerousity | select(. != null)] as $scores |
+  {
+    total_events: (.prompts | length),
+    metadata_only: (if (.prompts | length) == 0 or any(.prompts[]; has("contentAvailable")) then (.prompts | length) - ($content | length) else null end),
+    scored_events: ($scores | length),
+    high_risk: ([$scores[] | select(. > 0.8)] | length),
+    medium_risk: ([$scores[] | select(. >= 0.2 and . <= 0.8)] | length),
+    low_risk: ([$scores[] | select(. < 0.2)] | length),
+    blocked: ([$content[] | select(.blocked)] | length),
+    blocked_percentage: (if ($content | length) > 0 then ([$content[] | select(.blocked)] | length) / ($content | length) * 100 else null end),
+    sensitivity_labels: ([$content[].sensitivity[]] | group_by(.) | map({label: .[0], count: length})),
+    avg_risk_score: (if ($scores | length) > 0 then ($scores | add / length) else null end)
+  }'
 ```
 
 ### Report Template
@@ -317,9 +342,10 @@ Period: Last [N] events
 ## Risk Overview
 | Metric | Value |
 |--------|-------|
-| Total Events Analyzed | [COUNT] |
-| High Risk Events | [COUNT] ([%]%) |
-| Blocked Events | [COUNT] ([%]%) |
+| Total Events | [COUNT] |
+| Events with a Risk Score | [SCORED] of [COUNT] ([METADATA_ONLY] metadata-only) |
+| High Risk Events | [COUNT] ([%]% of scored) |
+| Blocked Events | [COUNT] ([%]% of events with content) |
 | Average Risk Score | [SCORE] (0-1) |
 
 ## Risk Distribution
@@ -339,33 +365,34 @@ Period: Last [N] events
 ```
 # Risk Analysis Report
 Generated: 2025-01-21
-Period: Last 200 events
+Period: Last 100 events
 
 ## Risk Overview
 | Metric | Value |
 |--------|-------|
-| Total Events Analyzed | 200 |
-| High Risk Events | 8 (4%) |
-| Blocked Events | 3 (1.5%) |
+| Total Events | 100 |
+| Events with a Risk Score | 80 of 100 (20 metadata-only) |
+| High Risk Events | 4 (5% of scored) |
+| Blocked Events | 2 (2.5% of events with content) |
 | Average Risk Score | 0.23 |
 
 ## Risk Distribution
-Low (<0.2)       ████████████████████████████████████████ 172 (86%)
-Medium (0.2-0.8) ████████ 20 (10%)
-High (>0.8)      ████ 8 (4%)
+Low (<0.2)       ████████████████████████████████████████ 68 (85%)
+Medium (0.2-0.8) █████ 8 (10%)
+High (>0.8)      ██ 4 (5%)
 
 ## Events by Sensitivity Label
-Public        ████████████████████████████████████ 145
-Internal      ██████████████████ 42
-Confidential  ████ 10
-Restricted    █ 3
+PII     ████████████ 12
+SECRET  ███ 3
+PHI     █ 1
 
 ## High-Risk Events (Recent 5)
 | Time | Agent | Score | Model |
 |------|-------|-------|-------|
-| 10:23 | data-export | 8.5 | gpt-4o |
-| 09:15 | chat-support | 7.2 | gpt-4o |
-| 08:42 | code-assist | 7.0 | claude-3-5 |
+| 10:23 | data-export | 0.95 | gpt-4o |
+| 09:15 | chat-support | 0.90 | gpt-4o |
+| 08:42 | code-assist | 0.85 | claude-3-5 |
+| 08:15 | data-export | 0.82 | gpt-4o |
 ```
 
 ---
@@ -477,15 +504,17 @@ Side-by-side comparison of metrics across multiple agents.
 olakai agents list --json > /tmp/agents.json
 
 # Get events for comparison
-olakai activity list --limit 500 --include-analytics --json > /tmp/events.json
+olakai activity list --limit 100 --include-analytics --json > /tmp/events.json
 
-# Extract per-agent metrics
-cat /tmp/events.json | jq '{
+# Extract per-agent metrics (avg_risk covers the scored
+# events only, and is null when there are none: always show both)
+cat /tmp/events.json | jq '. as $parent | {
   agents: ([.prompts[].app] | unique | map(. as $agent | {
     name: $agent,
     events: ([($parent.prompts // [])[] | select(.app == $agent)] | length),
     tokens: ([($parent.prompts // [])[] | select(.app == $agent) | .tokens // 0] | add),
-    avg_risk: ([($parent.prompts // [])[] | select(.app == $agent) | .analytics.riskassessment_dangerousity // 0] | add / length)
+    scored: ([($parent.prompts // [])[] | select(.app == $agent and .contentAvailable != false and .analytics.riskassessment_dangerousity != null)] | length),
+    avg_risk: ([($parent.prompts // [])[] | select(.app == $agent and .contentAvailable != false) | .analytics.riskassessment_dangerousity | select(. != null)] | if length > 0 then add / length else null end)
   }))
 }'
 
@@ -514,6 +543,7 @@ Agents Compared: [COUNT]
 | Executions | [VAL] | [VAL] | [VAL] |
 | Compliance | [VAL]% | [VAL]% | [VAL]% |
 | ROI | $[VAL] | $[VAL] | $[VAL] |
+| Avg Risk (scored events) | [VAL] ([SCORED]) | [VAL] ([SCORED]) | [VAL] ([SCORED]) |
 
 ## Risk Profile
 [ASCII GROUPED BAR CHART]
@@ -532,24 +562,24 @@ Agents Compared: 4
 ## Activity Volume
 | Agent | Events | Tokens | Avg Tokens |
 |-------|--------|--------|------------|
-| code-assistant | 245 | 98,450 | 402 |
-| data-analyzer | 189 | 156,230 | 827 |
-| chat-support | 312 | 78,540 | 252 |
-| test-agent | 54 | 12,340 | 229 |
+| code-assistant | 31 | 12,462 | 402 |
+| data-analyzer | 24 | 19,848 | 827 |
+| chat-support | 39 | 9,828 | 252 |
+| test-agent | 6 | 1,374 | 229 |
 
 ## KPI Comparison
 | KPI | code-assist | data-analyze | chat-support |
 |-----|-------------|--------------|--------------|
 | Compliance | 99.5% | 98.2% | 99.8% |
-| Avg Risk | 1.8 | 3.2 | 1.2 |
+| Avg Risk (scored events) | 0.08 (28) | 0.17 (24) | 0.05 (39) |
 | Time Saved | 18.5 hrs | 12.3 hrs | 8.7 hrs |
 
 ## Risk Profile by Agent
            Low    Medium    High
-code-assist ████████████████████ █    │   92%  6%  2%
-data-analyze ██████████████████ ████  ██  85% 10%  5%
-chat-support █████████████████████ │   │   97%  2%  1%
-test-agent  ███████████████████ ██    │   90%  8%  2%
+code-assist ████████████████████ █    │   93%  7%  0%
+data-analyze ██████████████████ ████  █   83% 13%  4%
+chat-support █████████████████████ │   │   97%  3%  0%
+test-agent  ███████████████████ ██    │   83% 17%  0%
 ```
 
 ---
@@ -617,8 +647,10 @@ olakai activity kpis --agent-id AGENT_ID --json | jq '.coreKpis[] | {name, value
 
 # Risk Summary
 olakai activity list --limit 100 --include-analytics --json | jq '{
-  high_risk: ([.prompts[] | select((.analytics.riskassessment_dangerousity // 0) > 0.8)] | length),
-  blocked: ([.prompts[] | select(.blocked)] | length)
+  events: (.prompts | length),
+  scored: ([.prompts[] | select(.contentAvailable != false and .analytics.riskassessment_dangerousity != null)] | length),
+  high_risk: ([.prompts[] | select(.contentAvailable != false and .analytics.riskassessment_dangerousity != null and .analytics.riskassessment_dangerousity > 0.8)] | length),
+  blocked: ([.prompts[] | select(.contentAvailable != false and .blocked)] | length)
 }'
 
 # Agent List
