@@ -16,7 +16,7 @@ description: >
 license: MIT
 metadata:
   author: olakai
-  version: "1.18.5"
+  version: "1.18.6"
 ---
 
 # Get Started with Olakai
@@ -438,19 +438,35 @@ olakai activity list --limit 1 --json
 ### 6.3 Verify Event Details
 
 ```bash
-# Get full event details
-olakai activity get EVENT_ID --json | jq '{prompt, response, tokens, model}'
+# Check that the event arrived
+olakai activity get EVENT_ID --json | jq '{id, contentAvailable, tokens, modelType}'
 ```
 
 **Expected output:**
 ```json
 {
-  "prompt": "Hello!",
-  "response": "Hello! How can I assist you today?",
+  "id": "EVENT_ID",
+  "contentAvailable": true,
   "tokens": 25,
-  "model": "gpt-4"
+  "modelType": "gpt-4"
 }
 ```
+
+`"contentAvailable": false` means that the source never provides content. It is
+not a capture error. Servers that do not send the field show `null`; that does
+not mean `false`.
+
+**Optional: read the prompt and response.**
+
+```bash
+olakai activity get EVENT_ID --include-content --json | jq '{prompt, response}'
+```
+
+This is often refused ("Not authorized to view prompt content"), and that is not
+an error in your setup. New accounts let only the author of a prompt read it,
+and the test event above has no author because the code sets no user email. If
+the command succeeds but both fields are `null`, no content was returned for
+the event.
 
 ### 6.4 Check the Dashboard
 
